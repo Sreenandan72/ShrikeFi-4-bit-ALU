@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'">
+<title>ShrikeFi · Prepare Arduino header</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f6fa;color:#102644;font:16px/1.55 system-ui,sans-serif;margin:0;padding:6vh 16px}
+main{max-width:640px;margin:auto;background:white;border-radius:22px;padding:clamp(18px,5vw,40px);box-shadow:0 5px 32px #29466712}
+h1{font-size:clamp(24px,5vw,34px);letter-spacing:-1px;line-height:1.2;margin:14px 0 20px}p{margin:14px 0}
+b{color:#164ec4}#file{display:block;border:1px dashed #7893c5;border-radius:10px;background:#f6faff;padding:18px;width:100%;font-size:15px}
+code{font:600 14px/1.45 monospace;overflow-wrap:anywhere}button{background:#164ec4;color:white;font:650 16px system-ui;padding:15px 18px;border-radius:10px;border:none;cursor:pointer;width:100%}
+button:disabled{background:#e2e9f3;color:#566b8d;cursor:default}#status,small{font-size:14px;color:#4b607f}#status.error{color:#9b2d12}
+footer{border-top:1px solid #dce4f0;margin-top:26px;padding-top:18px}
+</style></head>
+<body><main>
+<b>ShrikeFi &nbsp; / &nbsp; 4-bit ALU</b>
+<h1>Prepare the Arduino header</h1>
+<p>Choose the <code>FPGA_bitstream_MCU.bin</code> you generated from this project in Renesas Go Configure Software Hub.</p>
+<input type="file" id="file" accept=".bin" aria-label="Select the FPGA MCU bitstream">
+<p role="status" id="status">Conversion runs locally. Your file stays on this computer.</p>
+<button disabled id="download">Save alu_image.h</button>
+<footer>Put <code>alu_image.h</code> beside <code>ShrikeFi_ALU.ino</code> in the same folder. Close and reopen the sketch in Arduino IDE, then upload it to the ESP32-S3.<p><small>Repeat this step after changing the FPGA design. The converter copies the binary bytes in order. It cannot verify pin assignments or FPGA behavior.</small></p></footer>
+</main>
+<script>
+'use strict';
+const picker=document.querySelector('#file'), save=document.querySelector('#download'), statusLine=document.querySelector('#status');
+let array=null;
+function show(text,err=false){statusLine.textContent=text;statusLine.className=err?'error':''}
+picker.onchange=async()=>{
+ save.disabled=true; array=null;
+ const f=picker.files[0];
+ if(!f)return show('Choose the generated MCU bitstream.');
+ if(f.name!=='FPGA_bitstream_MCU.bin')return show('Select the original FPGA_bitstream_MCU.bin from ffpga/build/bitstream/.',true);
+ if(f.size<4||f.size%4||f.size>1048576)return show('Unexpected binary size. Check the Renesas MCU export.',true);
+ try{
+  const buf=new Uint8Array(await f.arrayBuffer());
+  if(picker.files[0]!==f)return;
+  if(buf.every(x=>x===buf[0]))return show('The selected file contains only one repeated byte. Rebuild the bitstream.',true);
+  array=buf;save.disabled=false;show(f.size.toLocaleString('en-IN')+' bytes ready for the sketch.');
+ }catch{show('Could not read this binary. Select the file again.',true)}
+};
+save.onclick=()=>{
+ if(!array)return;
+ const hex=Array.from(array,b=>'0x'+b.toString(16).padStart(2,'0'));
+ const rows=['// Generated locally from FPGA_bitstream_MCU.bin.','#pragma once','#include <stdint.h>','alignas(4) static const uint8_t ALU_IMAGE[] = {'];
+ for(let i=0;i<hex.length;i+=16) rows.push('  '+hex.slice(i,i+16).join(', ')+',');
+ rows.push('};','');
+ const u=URL.createObjectURL(new Blob([rows.join('\n')],{type:'application/octet-stream'}));
+ const a=document.createElement('a');a.href=u;a.download='alu_image.h';document.body.append(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(u),30000);
+ show('If your browser added a number, rename the downloaded file to alu_image.h.');
+};
+</script>
+</body></html>

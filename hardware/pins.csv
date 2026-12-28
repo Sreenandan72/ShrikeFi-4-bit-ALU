@@ -1,0 +1,12 @@
+Verilog_port,ForgeFPGA_function,ESP32S3_GPIO,Direction_relative_to_FPGA,Connection
+clk,OSC_CLK,,input,Internal oscillator
+clk_en,OSC_EN,,output,Internal oscillator enable
+spi_sck,GPIO3_IN,12,input,On board
+spi_ss_n,GPIO4_IN,10,input,On board
+spi_mosi,GPIO5_IN,11,input,On board
+spi_miso,GPIO6_OUT,13,output,On board
+spi_miso_oe,GPIO6_OE,,output,Output enable for the same GPIO6
+,EN,9,input,Startup control on board
+,PWR,8,input,Startup control on board
+,,17,,External LCD SDA at 3.3 V logic
+,,18,,External LCD SCL at 3.3 V logic
